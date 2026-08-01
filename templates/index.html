@@ -1,0 +1,1278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Research Terminal</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Lora:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/marked@9/marked.min.js"></script>
+
+  <style>
+    /* ═══════════════════════════════════════════════════════════
+       DESIGN TOKENS
+    ═══════════════════════════════════════════════════════════ */
+    :root {
+      /* Backgrounds — warm stone, not cold black */
+      --bg:          #0C0B09;
+      --bg-surface:  #141210;
+      --bg-card:     #181513;
+      --bg-elevated: #1E1B18;
+      --border:      #232019;
+      --border-mid:  #2E2A24;
+      --border-bright: #3A352D;
+
+      /* Amber gold — the primary accent */
+      --amber:        #C8891A;
+      --amber-bright: #E0A030;
+      --amber-dim:    #7A520E;
+      --amber-xdim:   #3D2A07;
+      --amber-glow:   rgba(200, 137, 26, 0.12);
+      --amber-glow-lg:rgba(200, 137, 26, 0.06);
+
+      /* Forest green — completed / success */
+      --green:        #2A6B42;
+      --green-bright: #35A060;
+      --green-dim:    #1A4028;
+      --green-glow:   rgba(42, 107, 66, 0.14);
+
+      /* Reddit terracotta */
+      --reddit:       #C0461C;
+      --reddit-bright:#D85525;
+      --reddit-glow:  rgba(192, 70, 28, 0.12);
+
+      /* Text hierarchy */
+      --t1: #EDE4D4;   /* warm off-white */
+      --t2: #A89880;   /* warm mid-gray */
+      --t3: #605850;   /* muted */
+      --t4: #332E28;   /* barely visible */
+
+      /* Typography */
+      --font-display: 'Bebas Neue', 'Arial Narrow', sans-serif;
+      --font-mono:    'Space Mono', 'Courier New', monospace;
+      --font-serif:   'Lora', Georgia, serif;
+
+      /* Transitions */
+      --ease: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       RESET
+    ═══════════════════════════════════════════════════════════ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { font-size: 16px; scroll-behavior: smooth; }
+
+    body {
+      background-color: var(--bg);
+      color: var(--t1);
+      font-family: var(--font-mono);
+      min-height: 100vh;
+      overflow-x: hidden;
+      /* Dual ambient glow */
+      background-image:
+        radial-gradient(ellipse 70% 50% at 15% 5%,  rgba(200,137,26,0.04) 0%, transparent 60%),
+        radial-gradient(ellipse 50% 40% at 85% 95%, rgba(42,107,66,0.04)  0%, transparent 55%);
+    }
+
+    /* Grain overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.4;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23g)' opacity='0.06'/%3E%3C/svg%3E");
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       SCROLLBAR
+    ═══════════════════════════════════════════════════════════ */
+    ::-webkit-scrollbar            { width: 5px; }
+    ::-webkit-scrollbar-track      { background: var(--bg); }
+    ::-webkit-scrollbar-thumb      { background: var(--border-bright); }
+    ::-webkit-scrollbar-thumb:hover{ background: var(--amber-dim); }
+
+    /* ═══════════════════════════════════════════════════════════
+       HEADER
+    ═══════════════════════════════════════════════════════════ */
+    #header {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 50px;
+      background: rgba(12, 11, 9, 0.92);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 28px;
+      z-index: 200;
+    }
+
+    .hdr-brand {
+      font-family: var(--font-display);
+      font-size: 20px;
+      letter-spacing: 0.14em;
+      color: var(--amber-bright);
+      user-select: none;
+    }
+    .hdr-brand em {
+      font-style: normal;
+      color: var(--border-bright);
+    }
+
+    .hdr-right {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    #hdr-status {
+      font-size: 10px;
+      letter-spacing: 0.2em;
+      color: var(--t3);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      transition: color 0.3s, border-color 0.3s;
+    }
+    #hdr-status.s-busy  { color: var(--amber-bright);  border-color: var(--amber-dim); }
+    #hdr-status.s-done  { color: var(--green-bright);  border-color: var(--green-dim); }
+
+    .hdr-cursor {
+      display: inline-block;
+      width: 7px; height: 13px;
+      background: var(--amber-bright);
+      vertical-align: middle;
+      opacity: 0;
+      animation: caret 1s step-end infinite;
+    }
+    .hdr-cursor.on { opacity: 1; }
+
+    @keyframes caret { 0%,100%{opacity:1} 50%{opacity:0} }
+
+    /* ═══════════════════════════════════════════════════════════
+       MAIN WRAPPER
+    ═══════════════════════════════════════════════════════════ */
+    #wrap {
+      position: relative;
+      z-index: 1;
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 0 28px 100px;
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       HERO
+    ═══════════════════════════════════════════════════════════ */
+    #hero {
+      padding-top: 130px;
+      padding-bottom: 72px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      position: relative;
+      transition: padding-bottom 0.5s var(--ease);
+    }
+    #hero.compact { padding-bottom: 36px; }
+
+    /* decorative corner marks */
+    #hero::before,
+    #hero::after {
+      content: '+';
+      position: absolute;
+      font-size: 12px;
+      color: var(--border-bright);
+      letter-spacing: 0;
+    }
+    #hero::before { top: 128px;  left: 0;  }
+    #hero::after  { top: 128px;  right: 0; }
+
+    .hero-eyebrow {
+      font-size: 10px;
+      letter-spacing: 0.3em;
+      color: var(--t3);
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .hero-eyebrow span { color: var(--border-bright); }
+
+    .hero-h1 {
+      font-family: var(--font-display);
+      font-size: clamp(56px, 9vw, 108px);
+      line-height: 0.92;
+      letter-spacing: 0.03em;
+      color: var(--t1);
+      margin-bottom: 6px;
+    }
+    .hero-h1 .hi { color: var(--amber-bright); }
+
+    .hero-sub {
+      font-size: 11px;
+      letter-spacing: 0.22em;
+      color: var(--t3);
+      margin-bottom: 52px;
+    }
+
+    /* ── Search form ── */
+    #search-form {
+      width: 100%;
+      max-width: 780px;
+    }
+
+    .search-box {
+      display: flex;
+      align-items: stretch;
+      border: 1px solid var(--border-mid);
+      background: var(--bg-surface);
+      transition: border-color 0.25s, box-shadow 0.25s;
+    }
+    .search-box:focus-within {
+      border-color: var(--amber-dim);
+      box-shadow: 0 0 0 1px var(--amber-xdim), 0 0 32px var(--amber-glow-lg);
+    }
+
+    .search-prompt {
+      display: flex;
+      align-items: center;
+      padding: 0 18px;
+      font-size: 20px;
+      color: var(--amber-bright);
+      border-right: 1px solid var(--border);
+      flex-shrink: 0;
+      user-select: none;
+    }
+
+    #q-input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--t1);
+      font-family: var(--font-mono);
+      font-size: 14px;
+      padding: 18px 20px;
+      caret-color: var(--amber-bright);
+    }
+    #q-input::placeholder { color: var(--t4); }
+    #q-input:disabled     { opacity: 0.5; }
+
+    #submit-btn {
+      background: var(--amber);
+      color: var(--bg);
+      border: none;
+      padding: 0 32px;
+      font-family: var(--font-display);
+      font-size: 20px;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.15s;
+    }
+    #submit-btn:hover:not(:disabled) { background: var(--amber-bright); }
+    #submit-btn:disabled { background: var(--amber-dim); cursor: not-allowed; opacity: 0.5; }
+
+    .search-meta {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 10px;
+      font-size: 10px;
+      letter-spacing: 0.15em;
+      color: var(--t4);
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       DIVIDER
+    ═══════════════════════════════════════════════════════════ */
+    .rule {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 0;
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       SECTION LABEL
+    ═══════════════════════════════════════════════════════════ */
+    .sec-label {
+      font-size: 10px;
+      letter-spacing: 0.25em;
+      color: var(--t3);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    .sec-label::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       PIPELINE PANEL
+    ═══════════════════════════════════════════════════════════ */
+    #pipeline-panel {
+      padding: 40px 0 32px;
+      display: none;
+    }
+    #pipeline-panel.show {
+      display: block;
+      animation: rise 0.45s var(--ease);
+    }
+
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(18px); }
+      to   { opacity: 1; transform: translateY(0);    }
+    }
+
+    .pipeline {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+
+    /* Stage */
+    .p-stage {
+      opacity: 0.3;
+      transition: opacity 0.4s;
+    }
+    .p-stage.active { opacity: 1; }
+    .p-stage.done   { opacity: 0.75; }
+
+    .p-stage-hdr {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .p-num {
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      color: var(--t4);
+      width: 20px;
+    }
+
+    .p-title {
+      font-size: 10px;
+      letter-spacing: 0.22em;
+      color: var(--t3);
+    }
+
+    .p-badge {
+      font-size: 9px;
+      letter-spacing: 0.18em;
+      padding: 2px 8px;
+      border: 1px solid var(--border);
+      color: var(--t4);
+      transition: all 0.3s;
+    }
+    .p-badge.busy { color: var(--amber-bright);  border-color: var(--amber-dim); }
+    .p-badge.done { color: var(--green-bright);  border-color: var(--green-dim); }
+
+    /* Node row */
+    .p-nodes {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding-left: 30px;
+      margin-bottom: 4px;
+    }
+
+    /* Individual node box */
+    .p-node {
+      flex: 1;
+      min-width: 148px;
+      border: 1px solid var(--border-mid);
+      background: var(--bg-surface);
+      padding: 11px 14px 11px 18px;
+      position: relative;
+      transition: border-color 0.3s, background 0.3s, box-shadow 0.3s;
+    }
+
+    /* coloured left stripe */
+    .p-node::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 0;
+      width: 3px; height: 100%;
+      background: var(--border-mid);
+      transition: background 0.3s;
+    }
+
+    .p-node.running::before { background: var(--amber); }
+    .p-node.done::before    { background: var(--green); }
+    .p-node.err::before     { background: #B03030; }
+
+    .p-node.running {
+      border-color: var(--amber-dim);
+      background: rgba(200,137,26,0.04);
+      animation: glow-amber 2s ease-in-out infinite;
+    }
+    .p-node.done {
+      border-color: var(--green-dim);
+      background: rgba(42,107,66,0.05);
+    }
+
+    @keyframes glow-amber {
+      0%,100% { box-shadow: 0 0  6px rgba(200,137,26,0.10); }
+      50%     { box-shadow: 0 0 18px rgba(200,137,26,0.22); }
+    }
+
+    .pn-src   { font-size: 9px;  letter-spacing: 0.2em;  color: var(--t4); margin-bottom: 3px; transition: color 0.3s; }
+    .pn-label { font-size: 12px; letter-spacing: 0.04em; color: var(--t2); margin-bottom: 5px; transition: color 0.3s; }
+    .pn-detail{ font-size: 10px; letter-spacing: 0.05em; color: var(--t3); min-height: 14px;   transition: color 0.3s; }
+
+    .p-node.running .pn-src   { color: var(--amber);       }
+    .p-node.running .pn-label { color: var(--t1);          }
+    .p-node.done    .pn-src   { color: var(--green-bright); }
+    .p-node.done    .pn-label { color: var(--t1);          }
+    .p-node.done    .pn-detail{ color: var(--t2);          }
+
+    /* connector arrow between stages */
+    .p-arrow {
+      padding: 6px 0 6px 30px;
+      color: var(--t4);
+      font-size: 14px;
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       STATS BAR
+    ═══════════════════════════════════════════════════════════ */
+    #stats-bar {
+      display: none;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      padding: 20px 28px;
+      margin: 28px 0;
+    }
+    #stats-bar.show {
+      display: flex;
+      align-items: center;
+      animation: rise 0.4s var(--ease);
+    }
+
+    .stat-col { flex: 1; text-align: center; }
+
+    .stat-val {
+      display: block;
+      font-family: var(--font-display);
+      font-size: 40px;
+      letter-spacing: 0.04em;
+      color: var(--amber-bright);
+      line-height: 1;
+      margin-bottom: 5px;
+    }
+    .stat-lbl {
+      font-size: 9px;
+      letter-spacing: 0.22em;
+      color: var(--t3);
+    }
+
+    .stat-sep {
+      width: 1px;
+      height: 44px;
+      background: var(--border);
+      flex-shrink: 0;
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       SOURCE CARDS
+    ═══════════════════════════════════════════════════════════ */
+    #source-cards {
+      display: none;
+      gap: 14px;
+      margin-bottom: 28px;
+    }
+    #source-cards.show {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      animation: rise 0.4s var(--ease);
+    }
+
+    .s-card {
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* top accent stripe */
+    .s-card-stripe {
+      height: 2px;
+      background: var(--border-mid);
+      transition: background 0.5s;
+      flex-shrink: 0;
+    }
+    .s-card.google .s-card-stripe.lit { background: var(--amber);  }
+    .s-card.bing   .s-card-stripe.lit { background: var(--green);  }
+    .s-card.reddit .s-card-stripe.lit { background: var(--reddit); }
+
+    .s-card-hdr {
+      padding: 12px 16px 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .s-tag {
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      padding: 3px 9px;
+      border: 1px solid;
+    }
+    .s-card.google .s-tag { color: var(--amber-bright); background: var(--amber-glow); border-color: var(--amber-dim);  }
+    .s-card.bing   .s-tag { color: var(--green-bright); background: var(--green-glow); border-color: var(--green-dim);  }
+    .s-card.reddit .s-tag { color: var(--reddit-bright);background: var(--reddit-glow);border-color: rgba(192,70,28,0.4); }
+
+    .s-card-status {
+      font-size: 9px;
+      letter-spacing: 0.15em;
+      color: var(--t3);
+      transition: color 0.3s;
+    }
+    .s-card-status.done { color: var(--t2); }
+
+    .s-card-body {
+      padding: 16px;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .s-placeholder {
+      font-size: 12px;
+      color: var(--t4);
+      font-style: italic;
+      line-height: 1.6;
+    }
+
+    .s-analysis {
+      font-family: var(--font-serif);
+      font-size: 13px;
+      line-height: 1.75;
+      color: var(--t2);
+      max-height: 340px;
+      overflow-y: auto;
+      padding-right: 6px;
+    }
+    .s-analysis::-webkit-scrollbar       { width: 3px; }
+    .s-analysis::-webkit-scrollbar-thumb { background: var(--border-bright); }
+
+    .s-analysis strong { color: var(--t1); }
+    .s-analysis em     { color: var(--t2); }
+
+    /* typewriter blinking cursor */
+    .tw-cur::after {
+      content: '▋';
+      color: var(--amber-bright);
+      animation: caret 0.8s step-end infinite;
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       FINAL ANSWER
+    ═══════════════════════════════════════════════════════════ */
+    #answer-panel {
+      display: none;
+    }
+    #answer-panel.show {
+      display: block;
+      animation: rise 0.5s var(--ease);
+    }
+
+    .ans-hdr {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+
+    .ans-lbl {
+      font-size: 10px;
+      letter-spacing: 0.25em;
+      color: var(--amber-bright);
+    }
+
+    .ans-meta {
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      color: var(--t3);
+    }
+
+    #answer-body {
+      border: 1px solid var(--border-mid);
+      border-left: 3px solid var(--amber);
+      background: var(--bg-card);
+      padding: 40px 44px;
+    }
+
+    /* Markdown content styles */
+    #answer-body h1,
+    #answer-body h2,
+    #answer-body h3,
+    #answer-body h4 {
+      font-family: var(--font-display);
+      letter-spacing: 0.06em;
+      margin: 32px 0 14px;
+    }
+    #answer-body h1 { font-size: 30px; color: var(--t1); }
+    #answer-body h2 { font-size: 24px; color: var(--amber-bright); }
+    #answer-body h3 { font-size: 18px; color: var(--t1); }
+    #answer-body h4 { font-size: 14px; color: var(--t2); letter-spacing: 0.1em; }
+
+    #answer-body p {
+      font-family: var(--font-serif);
+      font-size: 15px;
+      line-height: 1.9;
+      color: var(--t2);
+      margin-bottom: 18px;
+    }
+
+    #answer-body strong { color: var(--t1); font-weight: 600; }
+    #answer-body em     { color: var(--t2); }
+
+    #answer-body ul,
+    #answer-body ol {
+      font-family: var(--font-serif);
+      font-size: 14px;
+      line-height: 1.85;
+      color: var(--t2);
+      padding-left: 26px;
+      margin-bottom: 18px;
+    }
+    #answer-body li       { margin-bottom: 6px; }
+    #answer-body li strong{ color: var(--t1); }
+
+    #answer-body blockquote {
+      border-left: 2px solid var(--amber-dim);
+      padding: 4px 0 4px 18px;
+      margin: 18px 0;
+      color: var(--t3);
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-size: 14px;
+    }
+
+    #answer-body code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background: var(--bg-elevated);
+      padding: 2px 7px;
+      color: var(--amber-bright);
+    }
+
+    #answer-body hr {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 28px 0;
+    }
+
+    #answer-body a {
+      color: var(--amber-bright);
+      text-decoration: none;
+      border-bottom: 1px solid var(--amber-dim);
+    }
+    #answer-body a:hover { border-bottom-color: var(--amber-bright); }
+
+    /* ═══════════════════════════════════════════════════════════
+       RESPONSIVE
+    ═══════════════════════════════════════════════════════════ */
+
+    /* — Tablet (≤ 900px) — */
+    @media (max-width: 900px) {
+      #header                    { padding: 0 16px; }
+      #wrap                      { padding: 0 16px 80px; }
+      #hero                      { padding-top: 90px; padding-bottom: 48px; }
+      #hero::before              { top: 88px; }
+      #hero::after               { top: 88px; }
+      #source-cards.show         { grid-template-columns: 1fr; }
+      .p-nodes                   { flex-direction: column; }
+      .p-node                    { min-width: 0; }
+      #stats-bar                 { padding: 16px 20px; }
+    }
+
+    /* — Large phone (≤ 600px) — */
+    @media (max-width: 600px) {
+      .hero-h1                   { font-size: 48px; }
+      .hero-sub                  { margin-bottom: 32px; }
+      .search-prompt             { padding: 0 12px; }
+      #q-input                   { padding: 14px 12px; }
+      #submit-btn                { padding: 0 20px; font-size: 17px; }
+      .search-meta               { flex-direction: column; gap: 4px; }
+      #stats-bar.show            { flex-direction: column; gap: 20px; }
+      .stat-sep                  { width: 100%; height: 1px; }
+      .stat-val                  { font-size: 32px; }
+      .p-nodes                   { padding-left: 16px; }
+      #answer-body               { padding: 24px 20px; }
+    }
+
+    /* — Small phone (≤ 480px) — */
+    @media (max-width: 480px) {
+      #header                    { padding: 0 12px; }
+      .hdr-brand                 { font-size: 17px; }
+      #hdr-status                { padding: 3px 8px; font-size: 9px; }
+      #wrap                      { padding: 0 12px 60px; }
+      #hero                      { padding-top: 76px; padding-bottom: 32px; }
+      #hero::before,
+      #hero::after               { display: none; }
+      .hero-h1                   { font-size: clamp(38px, 11vw, 48px); }
+      .hero-eyebrow              { font-size: 9px; gap: 6px; }
+      .hero-sub                  { letter-spacing: 0.1em; font-size: 10px; margin-bottom: 20px; }
+      #pipeline-panel            { padding: 28px 0 20px; }
+      .p-arrow                   { padding-left: 16px; }
+      /* search box: stack vertically */
+      .search-box                { flex-direction: column; }
+      .search-prompt             { display: none; }
+      #q-input                   { padding: 16px 14px; border-bottom: 1px solid var(--border-mid); }
+      #submit-btn                { width: 100%; padding: 14px; font-size: 16px; letter-spacing: 0.15em; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ═══════════════════════════════════════════════════════════
+       HEADER
+  ═══════════════════════════════════════════════════════════ -->
+  <header id="header">
+    <div class="hdr-brand">RESEARCH<em>/</em>TERMINAL</div>
+    <div class="hdr-right">
+      <span id="hdr-status">IDLE</span>
+      <span class="hdr-cursor" id="hdr-cursor"></span>
+    </div>
+  </header>
+
+  <div id="wrap">
+
+    <!-- ══════════════════════════════════════════════════════════
+         HERO + SEARCH
+    ══════════════════════════════════════════════════════════ -->
+    <section id="hero">
+      <p class="hero-eyebrow">BRIGHTDATA <span>·</span> GPT-4o <span>·</span> LANGGRAPH</p>
+      <h1 class="hero-h1">MULTI&#8209;SOURCE<br><span class="hi">INTELLIGENCE</span></h1>
+      <p class="hero-sub">GOOGLE &nbsp;·&nbsp; BING &nbsp;·&nbsp; REDDIT &nbsp;—&nbsp; SYNTHESIZED</p>
+
+      <form id="search-form" onsubmit="return false">
+        <div class="search-box">
+          <span class="search-prompt">&gt;</span>
+          <input
+            id="q-input"
+            type="text"
+            placeholder="Enter your research query..."
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button id="submit-btn" type="button">EXECUTE</button>
+        </div>
+        <div class="search-meta">
+          <span>PARALLEL SEARCH ACROSS 3 SOURCES</span>
+          <span>POWERED BY GPT&#8209;4o</span>
+        </div>
+      </form>
+    </section>
+
+    <hr class="rule" />
+
+    <!-- ══════════════════════════════════════════════════════════
+         PIPELINE VISUALIZATION
+    ══════════════════════════════════════════════════════════ -->
+    <section id="pipeline-panel">
+      <p class="sec-label">RESEARCH PIPELINE</p>
+
+      <div class="pipeline">
+
+        <!-- Stage 01: Parallel Search -->
+        <div class="p-stage" id="stg-search">
+          <div class="p-stage-hdr">
+            <span class="p-num">01</span>
+            <span class="p-title">PARALLEL SEARCH</span>
+            <span class="p-badge" id="bdg-search">PENDING</span>
+          </div>
+          <div class="p-nodes">
+            <div class="p-node" id="pn-google_search">
+              <div class="pn-src">GOOGLE</div>
+              <div class="pn-label">Web Search</div>
+              <div class="pn-detail" id="pd-google_search">—</div>
+            </div>
+            <div class="p-node" id="pn-bing_search">
+              <div class="pn-src">BING</div>
+              <div class="pn-label">Web Search</div>
+              <div class="pn-detail" id="pd-bing_search">—</div>
+            </div>
+            <div class="p-node" id="pn-reddit_search">
+              <div class="pn-src">REDDIT</div>
+              <div class="pn-label">Post Discovery</div>
+              <div class="pn-detail" id="pd-reddit_search">—</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="p-arrow">↓</div>
+
+        <!-- Stage 02: Reddit Processing -->
+        <div class="p-stage" id="stg-reddit">
+          <div class="p-stage-hdr">
+            <span class="p-num">02</span>
+            <span class="p-title">REDDIT PROCESSING</span>
+            <span class="p-badge" id="bdg-reddit">PENDING</span>
+          </div>
+          <div class="p-nodes">
+            <div class="p-node" id="pn-analyze_reddit_posts">
+              <div class="pn-src">FILTER</div>
+              <div class="pn-label">URL Selection</div>
+              <div class="pn-detail" id="pd-analyze_reddit_posts">—</div>
+            </div>
+            <div class="p-node" id="pn-retrieve_reddit_posts">
+              <div class="pn-src">FETCH</div>
+              <div class="pn-label">Comment Retrieval</div>
+              <div class="pn-detail" id="pd-retrieve_reddit_posts">—</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="p-arrow">↓</div>
+
+        <!-- Stage 03: Parallel Analysis -->
+        <div class="p-stage" id="stg-analysis">
+          <div class="p-stage-hdr">
+            <span class="p-num">03</span>
+            <span class="p-title">PARALLEL ANALYSIS</span>
+            <span class="p-badge" id="bdg-analysis">PENDING</span>
+          </div>
+          <div class="p-nodes">
+            <div class="p-node" id="pn-analyze_google_results">
+              <div class="pn-src">GOOGLE</div>
+              <div class="pn-label">Result Analysis</div>
+              <div class="pn-detail" id="pd-analyze_google_results">—</div>
+            </div>
+            <div class="p-node" id="pn-analyze_bing_results">
+              <div class="pn-src">BING</div>
+              <div class="pn-label">Result Analysis</div>
+              <div class="pn-detail" id="pd-analyze_bing_results">—</div>
+            </div>
+            <div class="p-node" id="pn-analyze_reddit_results">
+              <div class="pn-src">REDDIT</div>
+              <div class="pn-label">Discussion Analysis</div>
+              <div class="pn-detail" id="pd-analyze_reddit_results">—</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="p-arrow">↓</div>
+
+        <!-- Stage 04: Synthesis -->
+        <div class="p-stage" id="stg-synthesis">
+          <div class="p-stage-hdr">
+            <span class="p-num">04</span>
+            <span class="p-title">SYNTHESIS</span>
+            <span class="p-badge" id="bdg-synthesis">PENDING</span>
+          </div>
+          <div class="p-nodes">
+            <div class="p-node" id="pn-synthesize_analyses" style="max-width:340px">
+              <div class="pn-src">GPT-4o</div>
+              <div class="pn-label">Final Synthesis</div>
+              <div class="pn-detail" id="pd-synthesize_analyses">—</div>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- .pipeline -->
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════
+         STATS BAR
+    ══════════════════════════════════════════════════════════ -->
+    <div id="stats-bar">
+      <div class="stat-col">
+        <span class="stat-val" id="sv-posts">0</span>
+        <span class="stat-lbl">POSTS FOUND</span>
+      </div>
+      <div class="stat-sep"></div>
+      <div class="stat-col">
+        <span class="stat-val" id="sv-urls">0</span>
+        <span class="stat-lbl">URLS SELECTED</span>
+      </div>
+      <div class="stat-sep"></div>
+      <div class="stat-col">
+        <span class="stat-val" id="sv-comments">0</span>
+        <span class="stat-lbl">COMMENTS RETRIEVED</span>
+      </div>
+      <div class="stat-sep"></div>
+      <div class="stat-col">
+        <span class="stat-val" id="sv-sources">3</span>
+        <span class="stat-lbl">SOURCES ANALYZED</span>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════
+         SOURCE ANALYSIS CARDS
+    ══════════════════════════════════════════════════════════ -->
+    <div id="source-cards">
+
+      <div class="s-card google">
+        <div class="s-card-stripe" id="stripe-google"></div>
+        <div class="s-card-hdr">
+          <span class="s-tag">GOOGLE</span>
+          <span class="s-card-status" id="cst-google">SEARCHING</span>
+        </div>
+        <div class="s-card-body" id="cb-google">
+          <p class="s-placeholder">Fetching web results...</p>
+        </div>
+      </div>
+
+      <div class="s-card bing">
+        <div class="s-card-stripe" id="stripe-bing"></div>
+        <div class="s-card-hdr">
+          <span class="s-tag">BING</span>
+          <span class="s-card-status" id="cst-bing">SEARCHING</span>
+        </div>
+        <div class="s-card-body" id="cb-bing">
+          <p class="s-placeholder">Fetching web results...</p>
+        </div>
+      </div>
+
+      <div class="s-card reddit">
+        <div class="s-card-stripe" id="stripe-reddit"></div>
+        <div class="s-card-hdr">
+          <span class="s-tag">REDDIT</span>
+          <span class="s-card-status" id="cst-reddit">SEARCHING</span>
+        </div>
+        <div class="s-card-body" id="cb-reddit">
+          <p class="s-placeholder">Fetching discussions...</p>
+        </div>
+      </div>
+
+    </div><!-- #source-cards -->
+
+    <!-- ══════════════════════════════════════════════════════════
+         FINAL ANSWER
+    ══════════════════════════════════════════════════════════ -->
+    <div id="answer-panel">
+      <div class="ans-hdr">
+        <span class="ans-lbl">SYNTHESIZED RESEARCH</span>
+        <span class="ans-meta" id="ans-meta"></span>
+      </div>
+      <div id="answer-body"></div>
+    </div>
+
+  </div><!-- #wrap -->
+
+  <!-- ═══════════════════════════════════════════════════════════
+       JAVASCRIPT
+  ═══════════════════════════════════════════════════════════ -->
+  <script>
+  (() => {
+    'use strict';
+
+    /* ── Stage → node mapping ─────────────────────────────── */
+    const STAGE_NODES = {
+      search:   ['google_search', 'bing_search', 'reddit_search'],
+      reddit:   ['analyze_reddit_posts', 'retrieve_reddit_posts'],
+      analysis: ['analyze_google_results', 'analyze_bing_results', 'analyze_reddit_results'],
+      synthesis:['synthesize_analyses'],
+    };
+
+    const NODE_TO_STAGE = {};
+    for (const [stg, nodes] of Object.entries(STAGE_NODES))
+      nodes.forEach(n => NODE_TO_STAGE[n] = stg);
+
+    /* ── App state ────────────────────────────────────────── */
+    let es        = null;
+    let nodeState = {};   // node → 'running' | 'done' | 'err'
+
+    /* ── DOM helpers ──────────────────────────────────────── */
+    const $  = id => document.getElementById(id);
+    const cl = (el, ...cs) => el && cs.forEach(c => el.classList.add(c));
+    const rm = (el, ...cs) => el && cs.forEach(c => el.classList.remove(c));
+
+    /* ── Boot ─────────────────────────────────────────────── */
+    $('submit-btn').addEventListener('click', startResearch);
+    $('q-input').addEventListener('keydown', e => { if (e.key === 'Enter') startResearch(); });
+
+    /* ── Start research session ───────────────────────────── */
+    async function startResearch() {
+      const q = $('q-input').value.trim();
+      if (!q) return;
+
+      resetUI();
+      $('submit-btn').disabled = true;
+      $('q-input').disabled    = true;
+      $('hero').classList.add('compact');
+
+      cl($('pipeline-panel'), 'show');
+      cl($('source-cards'),   'show');
+      setHdrStatus('RESEARCHING', 'busy');
+
+      try {
+        const res  = await fetch('/research', {
+          method:  'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body:    JSON.stringify({ question: q }),
+        });
+        const { session_id } = await res.json();
+
+        es = new EventSource(`/stream/${session_id}`);
+        es.addEventListener('session_start', onSessionStart);
+        es.addEventListener('node_start',    onNodeStart);
+        es.addEventListener('node_complete', onNodeComplete);
+        es.addEventListener('stats_update',  onStatsUpdate);
+        es.addEventListener('stream_end',    onStreamEnd);
+        es.addEventListener('heartbeat',     () => {});
+        es.addEventListener('error',         onSseError);
+      } catch (err) {
+        console.error(err);
+        setHdrStatus('ERROR', '');
+        unlock();
+      }
+    }
+
+    /* ── SSE handlers ─────────────────────────────────────── */
+    function onSessionStart() {}   // nothing needed
+
+    function onNodeStart(e) {
+      const d = JSON.parse(e.data);
+      setNode(d.node, 'running');
+      setBadge(NODE_TO_STAGE[d.node], 'RUNNING', 'busy');
+      activateStage(NODE_TO_STAGE[d.node]);
+    }
+
+    function onNodeComplete(e) {
+      const d = JSON.parse(e.data);
+      const { node, payload } = d;
+
+      setNode(node, 'done');
+      checkStageDone(NODE_TO_STAGE[node]);
+
+      /* update node detail text */
+      const det = $(`pd-${node}`);
+      if (det) {
+        if (node === 'google_search' || node === 'bing_search')
+          det.textContent = `${payload.result_count ?? 0} results`;
+        else if (node === 'reddit_search')
+          det.textContent = `${payload.posts_found ?? 0} posts found`;
+        else if (node === 'analyze_reddit_posts')
+          det.textContent = `${payload.urls_selected ?? 0} URLs selected`;
+        else if (node === 'retrieve_reddit_posts')
+          det.textContent = `${payload.comments_retrieved ?? 0} comments`;
+        else if (['analyze_google_results','analyze_bing_results','analyze_reddit_results'].includes(node))
+          det.textContent = 'analysis complete';
+        else if (node === 'synthesize_analyses')
+          det.textContent = 'complete';
+      }
+
+      /* populate source cards */
+      if (node === 'analyze_google_results')  populateCard('google', payload.analysis || '');
+      if (node === 'analyze_bing_results')    populateCard('bing',   payload.analysis || '');
+      if (node === 'analyze_reddit_results')  populateCard('reddit', payload.analysis || '');
+      if (node === 'synthesize_analyses' && payload.final_answer)
+        renderAnswer(payload.final_answer, null);
+    }
+
+    function onStatsUpdate(e) {
+      const d = JSON.parse(e.data);
+      countUp('sv-posts',    d.posts_found        ?? 0);
+      countUp('sv-urls',     d.urls_selected      ?? 0);
+      countUp('sv-comments', d.comments_retrieved ?? 0);
+      cl($('stats-bar'), 'show');
+    }
+
+    function onStreamEnd(e) {
+      const d = JSON.parse(e.data);
+      es?.close();
+      setHdrStatus('COMPLETE', 'done');
+      $('hdr-cursor').classList.remove('on');
+      if ($('ans-meta')) $('ans-meta').textContent = `COMPLETED IN ${d.duration_seconds}s`;
+      unlock();
+    }
+
+    function onSseError() {
+      if (es?.readyState === EventSource.CLOSED) unlock();
+    }
+
+    /* ── UI helpers ───────────────────────────────────────── */
+    function setNode(node, state) {
+      nodeState[node] = state;
+      const el = $(`pn-${node}`);
+      if (!el) return;
+      el.classList.remove('running', 'done', 'err');
+      el.classList.add(state);
+    }
+
+    function activateStage(stg) {
+      const el = $(`stg-${stg}`);
+      if (el && !el.classList.contains('active') && !el.classList.contains('done'))
+        el.classList.add('active');
+    }
+
+    function setBadge(stg, text, cls) {
+      const el = $(`bdg-${stg}`);
+      if (!el) return;
+      el.textContent  = text;
+      el.className    = `p-badge${cls ? ' ' + cls : ''}`;
+    }
+
+    function checkStageDone(stg) {
+      const nodes = STAGE_NODES[stg] || [];
+      if (nodes.every(n => nodeState[n] === 'done')) {
+        setBadge(stg, 'DONE', 'done');
+        const el = $(`stg-${stg}`);
+        if (el) { el.classList.remove('active'); el.classList.add('done'); }
+      }
+    }
+
+    function setHdrStatus(text, cls) {
+      const el  = $('hdr-status');
+      const cur = $('hdr-cursor');
+      if (!el) return;
+      el.textContent = text;
+      el.className   = cls ? `s-${cls}` : '';
+      if (cur) cur.classList.toggle('on', cls === 'busy');
+    }
+
+    function unlock() {
+      $('submit-btn').disabled = false;
+      $('q-input').disabled    = false;
+    }
+
+    /* ── Populate source card ─────────────────────────────── */
+    function populateCard(src, text) {
+      const body   = $(`cb-${src}`);
+      const status = $(`cst-${src}`);
+      const stripe = $(`stripe-${src}`);
+      if (!body) return;
+
+      if (stripe) cl(stripe, 'lit');
+      if (status) { status.textContent = 'ANALYZED'; cl(status, 'done'); }
+
+      const div = document.createElement('div');
+      div.className = 's-analysis';
+      body.innerHTML = '';
+      body.appendChild(div);
+
+      if (text.length > 500) {
+        /* long text → instant render with fade */
+        div.innerHTML    = toHTML(text);
+        div.style.opacity = '0';
+        div.style.transition = 'opacity 0.6s';
+        requestAnimationFrame(() => { div.style.opacity = '1'; });
+      } else {
+        /* short text → typewriter */
+        cl(div, 'tw-cur');
+        typewrite(div, text, () => {
+          rm(div, 'tw-cur');
+          div.innerHTML = toHTML(text);
+        });
+      }
+    }
+
+    /* ── Render final answer ──────────────────────────────── */
+    function renderAnswer(markdown) {
+      const panel = $('answer-panel');
+      const body  = $('answer-body');
+      if (!panel || !body) return;
+      body.innerHTML = marked.parse(markdown);
+      cl(panel, 'show');
+      panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    /* ── Typewriter ───────────────────────────────────────── */
+    function typewrite(el, text, onDone, speed = 5) {
+      let i = 0;
+      el.textContent = '';
+      (function tick() {
+        if (i >= text.length) { onDone?.(); return; }
+        const chunk = Math.min(4, text.length - i);
+        el.textContent += text.slice(i, i + chunk);
+        i += chunk;
+        setTimeout(tick, speed);
+      })();
+    }
+
+    /* ── Minimal markdown → HTML for card bodies ─────────── */
+    function toHTML(t) {
+      return t
+        .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+        .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+        .replace(/\*(.+?)\*/g,'<em>$1</em>')
+        .replace(/^#{1,3} (.+)$/gm,'<strong>$1</strong>')
+        .replace(/\n\n/g,'</p><p>')
+        .replace(/\n/g,'<br>')
+        .replace(/^/,'<p>').replace(/$/,'</p>');
+    }
+
+    /* ── Animated count-up ────────────────────────────────── */
+    function countUp(id, target) {
+      const el = $(id);
+      if (!el) return;
+      const from = parseInt(el.textContent) || 0;
+      const dur  = 900;
+      const t0   = performance.now();
+      (function step(now) {
+        const p = Math.min((now - t0) / dur, 1);
+        const e = 1 - Math.pow(1 - p, 3);   /* ease-out cubic */
+        el.textContent = Math.round(from + (target - from) * e);
+        if (p < 1) requestAnimationFrame(step);
+      })(t0);
+    }
+
+    /* ── Full UI reset ────────────────────────────────────── */
+    function resetUI() {
+      nodeState = {};
+
+      /* pipeline nodes */
+      [
+        'google_search','bing_search','reddit_search',
+        'analyze_reddit_posts','retrieve_reddit_posts',
+        'analyze_google_results','analyze_bing_results','analyze_reddit_results',
+        'synthesize_analyses',
+      ].forEach(n => {
+        const el  = $(`pn-${n}`);
+        const det = $(`pd-${n}`);
+        if (el)  el.className  = 'p-node';
+        if (det) det.textContent = '—';
+      });
+
+      /* stage badges */
+      ['search','reddit','analysis','synthesis'].forEach(s => {
+        setBadge(s, 'PENDING', '');
+        const el = $(`stg-${s}`);
+        if (el) el.className = 'p-stage';
+      });
+
+      /* source cards */
+      ['google','bing','reddit'].forEach(src => {
+        const body   = $(`cb-${src}`);
+        const status = $(`cst-${src}`);
+        const stripe = $(`stripe-${src}`);
+        if (body)   body.innerHTML    = '<p class="s-placeholder">Fetching results...</p>';
+        if (status) { status.textContent = 'SEARCHING'; status.className = 's-card-status'; }
+        if (stripe) rm(stripe, 'lit');
+      });
+
+      /* stats */
+      ['sv-posts','sv-urls','sv-comments'].forEach(id => {
+        const el = $(id); if (el) el.textContent = '0';
+      });
+
+      rm($('stats-bar'),    'show');
+      rm($('pipeline-panel'),'show');
+      rm($('source-cards'), 'show');
+      rm($('answer-panel'), 'show');
+      rm($('hero'),         'compact');
+      if ($('answer-body')) $('answer-body').innerHTML = '';
+      if ($('ans-meta'))    $('ans-meta').textContent  = '';
+    }
+
+  })();
+  </script>
+
+</body>
+</html>
